@@ -6,24 +6,47 @@ on:
     - cron: '15 */12 * * *'
     # Test running every 20 minutes:
     # - cron: '*/20 * * * *'
+  # Allows running it by hand from the Actions tab
+  workflow_dispatch:
+
+permissions:
+  contents: write # Deploy to the gh-pages branch
+  attestations: read # Verify the release binary
 
 jobs:
   build:
     name: Scheduled calendar generation and deploy to gh-pages
     runs-on: ubuntu-latest
+    env:
+      ASSET: wembley-events_x86_64-unknown-linux-gnu.zip
     steps:
       - name: Checkout main branch
-        uses: actions/checkout@v3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Checkout gh-pages branch to get existing events
-        uses: actions/checkout@v3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: gh-pages
           path: gh-pages-data
         continue-on-error: true
 
       - name: Get latest release binary
-        run: wget -q -O tmp.zip https://github.com/mukundbhudia/wembley-events/releases/latest/download/wembley-events_x86_64-unknown-linux-gnu.zip && unzip -o tmp.zip && rm tmp.zip && strip wembley-events
+        run: gh release download --pattern "$ASSET"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      # Stops here if the binary wasn't built by this repo's release workflow
+      - name: Verify release binary
+        run: |
+          gh attestation verify "$ASSET" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          unzip -o "$ASSET" && rm "$ASSET"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Generate Calendar
         run: |
@@ -36,7 +59,7 @@ jobs:
           SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
 
       - name: Deploy to GitHub pages
-        uses: JamesIves/github-pages-deploy-action@v4
+        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
         with:
           branch: gh-pages # The branch the action should deploy to.
           folder: output # The folder the action should deploy.

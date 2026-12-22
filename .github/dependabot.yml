@@ -4,7 +4,15 @@ updates:
   - package-ecosystem: "cargo"
     # Look for `cargo.toml` and `cargo.lock` files in the `root` directory
     directory: "/"
-    # Check the crates registry for updates every day (weekdays)
+    # Check the crates registry for updates every week
+    schedule:
+      interval: "weekly"
+    assignees:
+      - "mukundbhudia"
+
+  - package-ecosystem: "github-actions"
+    # Keeps the pinned actions in `.github/workflows` up to date
+    directory: "/"
     schedule:
       interval: "weekly"
     assignees:

@@ -5,6 +5,9 @@ on:
     tags:
       - "v*"
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -13,7 +16,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Lint code
         run: cargo fmt --all -- --check
 
@@ -22,88 +27,77 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Run tests
-        run: cargo test --verbose
+        run: cargo test --locked --verbose
 
   create_release:
     needs: test
     runs-on: ubuntu-latest
-    outputs:
-      upload_url: ${{ steps.create_release.outputs.upload_url }}
+    permissions:
+      contents: write
     steps:
       - name: Create Release
-        id: create_release
-        uses: actions/create-release@v1.0.0
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Release $GITHUB_REF_NAME" --notes ""
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: ${{ github.ref }}
-          release_name: Release ${{ github.ref }}
-          draft: false
-          prerelease: false
+          GH_TOKEN: ${{ github.token }}
 
   build:
     needs: create_release
     name: Build ${{ matrix.config.target }} release assets
     runs-on: ${{ matrix.config.os }}
+    permissions:
+      contents: write # Upload the release assets
+      id-token: write # Sign the attestation
+      attestations: write # Save the attestation
     strategy:
       fail-fast: false
       matrix:
         config:
           # Linux
-          - { os: ubuntu-latest, toolchain: stable, target: x86_64-unknown-linux-gnu, cross: false }
-          - { os: ubuntu-24.04-arm, toolchain: stable, target: aarch64-unknown-linux-gnu, cross: false }
-          # - { os: ubuntu-latest, toolchain: stable, target: x86_64-unknown-linux-musl, cross: true }
-          # - { os: ubuntu-latest, toolchain: stable, target: arm-unknown-linux-gnueabi, cross: true }
-          # - { os: ubuntu-latest, toolchain: stable, target: armv7-unknown-linux-gnueabihf, cross: true }
+          - { os: ubuntu-latest, toolchain: stable, target: x86_64-unknown-linux-gnu }
+          - { os: ubuntu-24.04-arm, toolchain: stable, target: aarch64-unknown-linux-gnu }
+          # - { os: ubuntu-latest, toolchain: stable, target: x86_64-unknown-linux-musl }
+          # - { os: ubuntu-latest, toolchain: stable, target: arm-unknown-linux-gnueabi }
+          # - { os: ubuntu-latest, toolchain: stable, target: armv7-unknown-linux-gnueabihf }
 
           # Macos
-          # - { os: macos-11.0, toolchain: stable, target: x86_64-apple-darwin, cross: false }
-          # - { os: macos-10.15, toolchain: stable, target: x86_64-apple-darwin, cross: false }
+          # - { os: macos-11.0, toolchain: stable, target: x86_64-apple-darwin }
+          # - { os: macos-10.15, toolchain: stable, target: x86_64-apple-darwin }
 
           # Windows
-          # - { os: windows-2019, toolchain: stable-x86_64-pc-windows-gnu, target: x86_64-pc-windows-gnu, cross: false }
-          # - { os: windows-2019, toolchain: stable-x86_64-pc-windows-msvc, target: x86_64-pc-windows-msvc, cross: false }
+          # - { os: windows-2019, toolchain: stable-x86_64-pc-windows-gnu, target: x86_64-pc-windows-gnu }
+          # - { os: windows-2019, toolchain: stable-x86_64-pc-windows-msvc, target: x86_64-pc-windows-msvc }
+
+    env:
+      TARGET: ${{ matrix.config.target }}
+      TOOLCHAIN: ${{ matrix.config.toolchain }}
 
     steps:
-      - uses: actions/checkout@v3
-
-      - uses: actions-rs/toolchain@v1
-        id: rust-toolchain
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          toolchain: ${{ matrix.config.toolchain }}
-          target: ${{ matrix.config.target }}
-          profile: minimal
-          override: true
-          default: true
+          persist-credentials: false
 
-      - name: Install cross (for cross-compilation support)
-        uses: actions-rs/cargo@v1
-        if: ${{ matrix.config.cross }}
-        with:
-          command: install
-          args: --version 0.1.16 cross  # using a downgraded version of cross (for OpenSSL support)
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$TOOLCHAIN" --profile minimal --target "$TARGET"
+          rustup default "$TOOLCHAIN"
 
       - name: Build binary
-        uses: actions-rs/cargo@v1
-        with:
-          command: build
-          args: --release --target ${{ matrix.config.target }}
-          use-cross: ${{ matrix.config.cross }}
+        run: cargo build --locked --release --target "$TARGET"
 
-      - name: Optimize and package binary
-        run: |
-          chmod +x target/${{ matrix.config.target }}/release/wembley-events
-          zip -j ./wembley-events_${{ matrix.config.target }} target/${{ matrix.config.target }}/release/wembley-events
+      - name: Package binary
+        run: zip -j "wembley-events_$TARGET.zip" "target/$TARGET/release/wembley-events"
+
+      # Lets the scheduled build prove that the binary came from this workflow
+      - name: Attest binary
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: wembley-events_${{ matrix.config.target }}.zip
 
       - name: Upload binary asset
-        id: upload-release-asset
-        uses: actions/upload-release-asset@v1.0.1
+        run: gh release upload "$GITHUB_REF_NAME" "wembley-events_$TARGET.zip"
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          asset_name: wembley-events_${{ matrix.config.target }}.zip
-          asset_path: ./wembley-events_${{ matrix.config.target }}.zip
-          upload_url: ${{ needs.create_release.outputs.upload_url }}
-          asset_content_type: application/zip
+          GH_TOKEN: ${{ github.token }}

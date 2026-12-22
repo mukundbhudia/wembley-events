@@ -1,0 +1,29 @@
+name: Security audit
+
+on:
+  push:
+    branches: [main]
+    paths: ['Cargo.toml', 'Cargo.lock', '.github/workflows/audit.yml']
+  pull_request:
+    branches: [main]
+    paths: ['Cargo.toml', 'Cargo.lock', '.github/workflows/audit.yml']
+  schedule:
+    # Every Monday at 07:30, to catch new advisories when the code hasn't changed
+    - cron: '30 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --version 0.22.1 --locked
+      - name: Check dependencies for known vulnerabilities
+        run: cargo audit
