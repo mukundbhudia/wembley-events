@@ -1,6 +1,6 @@
 [package]
 name = "wembley-events"
-version = "3.0.3"
+version = "3.0.4"
 edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -10,9 +10,9 @@ tokio = { version = "1.55", features = ["full"] }
 reqwest = { version = "0.13.5" }
 chrono = { version = "0.4" }
 icalendar = { version = "0.17.18" }
-dotenv = "0.15"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0.157"
+dotenvy = "0.15.7"
 
 [dev-dependencies]
 insta = { version = "1.49", features = ["json"] }
