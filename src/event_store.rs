@@ -70,18 +70,16 @@ impl WembleyEvents {
         let created_at = &serp_api_events.search_metadata.created_at;
         let now = Utc::now();
 
-        let base_year = if created_at.len() >= 4 {
-            created_at[0..4].parse::<i32>().unwrap_or(now.year())
-        } else {
-            now.year()
-        };
+        let base_year = created_at
+            .get(0..4)
+            .and_then(|year| year.parse::<i32>().ok())
+            .unwrap_or(now.year());
 
         // Extract month from created_at (format: "2022-06-04 13:00:53 UTC")
-        let api_call_month = if created_at.len() >= 7 {
-            created_at[5..7].parse::<u32>().unwrap_or(now.month())
-        } else {
-            now.month()
-        };
+        let api_call_month = created_at
+            .get(5..7)
+            .and_then(|month| month.parse::<u32>().ok())
+            .unwrap_or(now.month());
 
         self.events = serp_api_events
             .events_results
@@ -121,16 +119,24 @@ impl WembleyEvents {
         let mut calendar = Calendar::new();
 
         self.events.into_iter().for_each(|(_, event)| {
-            if let Some(ymd) = event.date_to_ymd() {
+            if let Some(date) = event
+                .date_to_ymd()
+                .and_then(|ymd| NaiveDate::from_ymd_opt(ymd.year, ymd.month, ymd.day))
+            {
                 let description_with_link = format!("{}\n\n{}", event.description, event.link);
 
                 let wembley_event = Event::new()
-                    .all_day(NaiveDate::from_ymd_opt(ymd.year, ymd.month, ymd.day).unwrap())
+                    .all_day(date)
                     .summary(&event.title)
                     .description(&description_with_link)
                     .done();
 
                 calendar.push(wembley_event);
+            } else {
+                eprintln!(
+                    "Skipped event {:?} in the calendar. Bad date: {:?}.",
+                    event.title, event.date
+                );
             };
         });
 
@@ -182,6 +188,36 @@ mod tests {
         let calendar = wembley_events.build_calendar_from_events();
 
         assert_eq!(calendar.len(), 10);
+    }
+
+    #[test]
+    fn bad_dates_do_not_crash_or_hide_good_events() {
+        let event = |title: &str, start_date: &str| {
+            serde_json::json!({
+                "title": title,
+                "date": { "start_date": start_date },
+                "venue": { "name": "Wembley Stadium" },
+            })
+        };
+
+        // A normal timestamp, and one where slicing by byte would split a character
+        for created_at in ["2026-12-22 10:00:00 UTC", "ab日本日本"] {
+            let body = serde_json::json!({
+                "search_metadata": { "created_at": created_at },
+                "events_results": [
+                    event("Good", "Dec 24"),
+                    event("Impossible", "Feb 31"),
+                    event("Unknown", "Dec TBC"),
+                ],
+            });
+
+            let calendar = WembleyEvents::new()
+                .build_events_from_html(body.to_string())
+                .build_calendar_from_events();
+
+            assert_eq!(calendar.len(), 1);
+            assert!(calendar.to_string().contains("SUMMARY:Good"));
+        }
     }
 
     #[test]

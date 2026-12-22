@@ -61,6 +61,8 @@ where
                 }
             }
             Err(err) => {
+                // The URL can contain the API key, so it must never be logged or returned
+                let err = err.without_url();
                 eprintln!("Request error: {:#?}", err);
                 if !should_retry_error(&err) {
                     return Err(RetryError::NonRetryableError(err));
@@ -102,4 +104,25 @@ fn should_retry_status(status: StatusCode) -> bool {
 
 fn should_retry_error(error: &Error) -> bool {
     error.is_timeout() || error.is_connect() || error.is_request()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn error_does_not_contain_url() {
+        let error = retry_request(
+            || reqwest::get("htt://localhost?api_key=SECRET123"),
+            RetryConfig {
+                max_retries: 1,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap_err();
+
+        assert!(matches!(error, RetryError::NonRetryableError(_)));
+        assert!(!format!("{:#?}", error).contains("SECRET123"));
+    }
 }

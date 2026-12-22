@@ -1,6 +1,4 @@
-extern crate dotenv;
-
-use dotenv::dotenv;
+use dotenvy::dotenv;
 use std::env;
 
 #[derive(Clone)]
@@ -54,7 +52,7 @@ impl Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            calendar_url: "https://www.brent.gov.uk/events-and-whats-on-calendar/?eventCat=Wembley+Stadium+events".into(),
+            calendar_url: "https://serpapi.com/search.json?engine=google_events&q=Events+in+wembley&location=Wembley%2C+England%2C+United+Kingdom&hl=en&gl=uk".into(),
             calendar_save_path: "output/wembley-events.ics".into(),
             calendar_json_save_path: None,
             serpapi_api_key: String::default(),

@@ -1,6 +1,8 @@
 use std::fmt::Display;
 
-use serde::{Deserialize, Serialize};
+use chrono::NaiveDate;
+use reqwest::Url;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::SerpapiEvent;
 
@@ -18,7 +20,30 @@ pub struct WembleyEvent {
     pub place: String,
     pub title: String,
     pub description: String,
+    #[serde(deserialize_with = "deserialize_link")]
     pub link: String,
+}
+
+/// Returns the link if it is a normal web link, otherwise an empty string.
+///
+/// Links are published in the calendar and JSON files, so `javascript:` and similar
+/// must not get through.
+fn safe_link(link: String) -> String {
+    let is_web_link = Url::parse(&link).is_ok_and(|url| matches!(url.scheme(), "http" | "https"));
+
+    if is_web_link && !link.contains(char::is_control) {
+        link
+    } else {
+        if !link.is_empty() {
+            eprintln!("Removed an unsafe event link: {:?}", link);
+        }
+        String::new()
+    }
+}
+
+/// Applies the same check to events loaded from a previously published JSON file
+fn deserialize_link<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    String::deserialize(deserializer).map(safe_link)
 }
 
 impl From<SerpapiEvent> for WembleyEvent {
@@ -29,7 +54,7 @@ impl From<SerpapiEvent> for WembleyEvent {
             place: serp_event.venue.name,
             title: serp_event.title,
             description: serp_event.description,
-            link: serp_event.link,
+            link: safe_link(serp_event.link),
         }
     }
 }
@@ -83,10 +108,13 @@ impl WembleyEvent {
                 _ => 0,
             };
 
-            let year = date_str[2].parse::<i32>().unwrap();
-            let day = date_str[0].parse::<u32>().unwrap();
+            let year = date_str[2].parse::<i32>().ok()?;
+            let day = date_str[0].parse::<u32>().ok()?;
 
-            if month != 0 && (day > 0 && day <= 31) && (year > 1900 && year < 3000) {
+            // Rejects days that don't exist, e.g. 31 Feb
+            NaiveDate::from_ymd_opt(year, month, day)?;
+
+            if year > 1900 && year < 3000 {
                 Some(Ymd { year, month, day })
             } else {
                 None
@@ -119,6 +147,56 @@ mod tests {
                 day: 5
             })
         );
+    }
+
+    #[test]
+    fn test_make_event_impossible_dates() {
+        for (date, is_valid) in [
+            ("28 Feb 2026", true),
+            ("29 Feb 2028", true),
+            ("29 Feb 2026", false),
+            ("31 Feb 2026", false),
+            ("0 Dec 2026", false),
+            ("TBC Dec 2026", false),
+            ("24 Dec TBC", false),
+            ("99999999999 Dec 2026", false),
+        ] {
+            let event = WembleyEvent::new(
+                date.to_string(),
+                String::new(),
+                String::new(),
+                String::new(),
+                String::new(),
+                String::new(),
+            );
+            assert_eq!(event.date_to_ymd().is_some(), is_valid, "{}", date);
+        }
+    }
+
+    #[test]
+    fn test_safe_link() {
+        for good in ["https://example.com/a%20b?c=d", "http://example.com"] {
+            assert_eq!(safe_link(good.to_string()), good);
+        }
+        for bad in [
+            "javascript:alert(1)",
+            " JavaScript:alert(1)",
+            "java\nscript:alert(1)",
+            "data:text/html,hi",
+            "/relative",
+            "https://example.com/\r\nX",
+            "",
+        ] {
+            assert_eq!(safe_link(bad.to_string()), "", "{:?}", bad);
+        }
+    }
+
+    #[test]
+    fn test_unsafe_link_removed_when_loading_json() {
+        let json = r#"{"date":"","time":"","place":"","title":"T","description":"","link":"javascript:alert(1)"}"#;
+        let event: WembleyEvent = serde_json::from_str(json).unwrap();
+        assert_eq!(event.link, "");
+        assert_eq!(event.title, "T");
     }
 
     #[test]

@@ -1,5 +1,7 @@
 use std::process;
 
+use reqwest::Url;
+
 use crate::{
     Config, HttpClient, WembleyEvents,
     event_merger::{
@@ -7,6 +9,43 @@ use crate::{
         merge_and_deduplicate,
     },
 };
+
+/// The only host the SerpAPI key may be sent to
+const SERPAPI_HOST: &str = "serpapi.com";
+
+/// Builds the SerpAPI request URL, refusing to attach the key to any other site.
+///
+/// An `api_key` already in `calendar_url` (e.g. a trailing `&api_key=`) is replaced.
+fn build_api_url(calendar_url: &str, api_key: &str) -> Result<String, String> {
+    let mut url =
+        Url::parse(calendar_url).map_err(|e| format!("CALENDAR_URL is not a valid URL: {}.", e))?;
+
+    if url.scheme() != "https" || url.host_str() != Some(SERPAPI_HOST) {
+        return Err(format!(
+            "CALENDAR_URL must start with https://{}/ but its site is {}://{}. The API key was not sent.",
+            SERPAPI_HOST,
+            url.scheme(),
+            url.host_str().unwrap_or_default()
+        ));
+    }
+
+    if api_key.trim().is_empty() {
+        return Err("SERPAPI_API_KEY is missing or empty.".into());
+    }
+
+    let other_params: Vec<(String, String)> = url
+        .query_pairs()
+        .filter(|(name, _)| name != "api_key")
+        .map(|(name, value)| (name.into_owned(), value.into_owned()))
+        .collect();
+
+    url.query_pairs_mut()
+        .clear()
+        .extend_pairs(other_params)
+        .append_pair("api_key", api_key.trim());
+
+    Ok(url.into())
+}
 
 /// Orchestrates fetching, merging, and building the final event list
 pub struct EventOrchestrator {
@@ -69,10 +108,14 @@ impl EventOrchestrator {
 
     /// Fetches new events from the API
     async fn fetch_new_events_from_api(&self) -> WembleyEvents {
-        let full_url = format!(
-            "{}{}",
-            &self.config.calendar_url, &self.config.serpapi_api_key
-        );
+        let full_url = match build_api_url(&self.config.calendar_url, &self.config.serpapi_api_key)
+        {
+            Ok(url) => url,
+            Err(e) => {
+                eprintln!("{}", e);
+                process::exit(1);
+            }
+        };
 
         let res = match HttpClient::new(&full_url).get_text_from_url().await {
             Ok(res) => res,
@@ -111,6 +154,54 @@ impl EventOrchestrator {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const KEY: &str = "SECRET123";
+
+    #[test]
+    fn test_api_url_replaces_trailing_api_key_param() {
+        let url = build_api_url(
+            "https://serpapi.com/search.json?q=Events+in+wembley&location=Wembley%2C+England&api_key=",
+            KEY,
+        );
+        assert_eq!(
+            url.unwrap(),
+            "https://serpapi.com/search.json?q=Events+in+wembley&location=Wembley%2C+England&api_key=SECRET123"
+        );
+    }
+
+    #[test]
+    fn test_api_url_adds_missing_api_key_param() {
+        let url = build_api_url("https://serpapi.com/search.json?q=wembley", KEY);
+        assert_eq!(
+            url.unwrap(),
+            "https://serpapi.com/search.json?q=wembley&api_key=SECRET123"
+        );
+    }
+
+    #[test]
+    fn test_default_calendar_url_is_accepted() {
+        assert!(build_api_url(&Config::default().calendar_url, KEY).is_ok());
+    }
+
+    #[test]
+    fn test_api_url_rejects_sites_that_are_not_serpapi() {
+        for calendar_url in [
+            "https://app.ticketmaster.com/discovery/v2/events.json",
+            "https://www.brent.gov.uk/events-and-whats-on-calendar/?count=50",
+            "http://serpapi.com/search.json",
+            "https://serpapi.com.example.com/search.json",
+            "https://serpapi.com@example.com/search.json",
+            "not a url",
+        ] {
+            let error = build_api_url(calendar_url, KEY).unwrap_err();
+            assert!(!error.contains(KEY), "{}", error);
+        }
+    }
+
+    #[test]
+    fn test_api_url_rejects_empty_key() {
+        assert!(build_api_url("https://serpapi.com/search.json", " ").is_err());
+    }
 
     #[test]
     fn test_orchestrator_creation() {

@@ -30,6 +30,7 @@ Feel free to subscribe to the calendar using your favourite calendar app. The fi
 ## Development
 
 - Copy the `.env.example` file to `.env` and edit the values to suit.
+  - `CALENDAR_URL` must be a `https://serpapi.com` URL. The app won't send your API key to any other site.
 - Within the repo directory run `cargo r`.
   - This will generate a calendar file to the path defined in `CALENDAR_SAVE_PATH`.
   - Setting a path for `CALENDAR_JSON_SAVE_PATH` will create a JSON file of events with the same name.
