@@ -1,26 +1,31 @@
 # wembley-events
 
+> [!IMPORTANT]
+> **This project is no longer maintained and its calendar has moved.**
+>
+> For Wembley Stadium and OVO Arena Wembley events, use the independent [Wembley Hill Community calendar](https://wembleyhill.co.uk/?page_id=1300) instead.
+>
+> 1. Subscribe to `https://wembleyhill.co.uk/?whe_subscription=all` in your calendar app.
+> 2. Remove the old `mukundbhudia.github.io` calendar.
+>
+> Only care about Stadium events? Use `https://wembleyhill.co.uk/?whe_subscription=stadium`.
+
 ![GitHub tag (latest by date)](https://img.shields.io/github/v/tag/mukundbhudia/wembley-events)
 [![Release](https://github.com/mukundbhudia/wembley-events/actions/workflows/release.yml/badge.svg)](https://github.com/mukundbhudia/wembley-events/actions/workflows/release.yml)
 [![Rust](https://github.com/mukundbhudia/wembley-events/actions/workflows/rust.yml/badge.svg)](https://github.com/mukundbhudia/wembley-events/actions/workflows/rust.yml)
-[![Trigger calendar generation on a CRON Schedule](https://github.com/mukundbhudia/wembley-events/actions/workflows/scheduled-builds.yml/badge.svg)](https://github.com/mukundbhudia/wembley-events/actions/workflows/scheduled-builds.yml)
 
 Know when Wembley Stadium events are happening ahead of time.
-This project generates a calendar file on all the upcoming events at Wembley Stadium.
+This project generated a calendar file on all the upcoming events at Wembley Stadium.
 
 - Don't get caught out in the traffic.
 - Don't struggle with parking.
 - Don't waste precious time.
 
-The calendar is updated regularly and is always available to subscribe to/download here: **<https://mukundbhudia.github.io/wembley-events/wembley-events.ics>**.
+The published [calendar](https://mukundbhudia.github.io/wembley-events/wembley-events.ics) now only contains a notice that it has moved, and the published [JSON file](https://mukundbhudia.github.io/wembley-events/wembley-events.json) is empty. Both come from the [moved](moved) folder.
 
-In addition to the calendar, this project can also generate a JSON file containing the events available to download here: <https://mukundbhudia.github.io/wembley-events/wembley-events.json>.
+The [wembley-events-web](https://github.com/mukundbhudia/wembley-events-web) project was the frontend for the calendar.
 
-The [wembley-events-web](https://github.com/mukundbhudia/wembley-events-web) project uses the events generated using this project to provide useful a frontend for the calendar.
-
-GitHub Actions runs this project and uploads the calendar file to GitHub pages on a twice daily basis.
-
-Feel free to subscribe to the calendar using your favourite calendar app. The file output conforms to the [RFC 5545 iCalendar](https://tools.ietf.org/html/rfc5545) specification.
+The rest of this README is kept for reference. The code still creates a calendar file, and its output conforms to the [RFC 5545 iCalendar](https://tools.ietf.org/html/rfc5545) specification.
 
 ## Pre-requisites
 

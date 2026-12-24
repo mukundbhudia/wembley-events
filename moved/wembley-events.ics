@@ -1,0 +1,21 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//wembley-events//moved//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Wembley events (moved)
+BEGIN:VEVENT
+UID:calendar-moved@mukundbhudia.github.io
+DTSTAMP:20261224T080000Z
+DTSTART;VALUE=DATE:20261228
+DTEND;VALUE=DATE:20261229
+RRULE:FREQ=WEEKLY;COUNT=12
+SUMMARY:This Wembley calendar has moved to wembleyhill.co.uk
+DESCRIPTION:This calendar is no longer updated.\n\nFor Wembley Stadium an
+ d OVO Arena Wembley events\, subscribe to the Wembley Hill Community cal
+ endar:\nhttps://wembleyhill.co.uk/?whe_subscription=all\n\nThen remove t
+ his calendar from your calendar app.
+URL:https://wembleyhill.co.uk/?page_id=1300
+TRANSP:TRANSPARENT
+END:VEVENT
+END:VCALENDAR

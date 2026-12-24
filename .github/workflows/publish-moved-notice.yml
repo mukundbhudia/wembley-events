@@ -1,0 +1,23 @@
+name: Publish moved notice
+
+# Replaces the live calendar and JSON with the files in the `moved` folder.
+# Only runs by hand, from the Actions tab.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write # Deploy to the gh-pages branch
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Deploy to GitHub pages
+        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
+        with:
+          branch: gh-pages # The branch the action should deploy to.
+          folder: moved # The folder the action should deploy.
